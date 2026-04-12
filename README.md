@@ -1,3 +1,5 @@
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](https://www.gnu.org/licenses/gpl-3.0)
+
 # 🌍 World Explore (React Edition)
 
 A dynamic and fast web application built with **React.js** that allows users to search and discover detailed information about any country in the world using the **REST Countries API**.
@@ -32,3 +34,18 @@ To get a local copy up and running, follow these steps:
 1. Clone the repository:
    ```bash
    git clone https://github.com/your-username/world-explore.git
+
+---
+
+## ⚖️ License
+
+**World Explore** is licensed under the **GNU General Public License v3.0**.
+
+Copyright (c) 2026 **Mehadi Hasan**.
+
+> This project is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation.
+
+For the full license text, please refer to the [LICENSE](./LICENSE) file.
+
+---
+**Contact:** [mehadi.hasan.engr@email.com](mailto:mehadi.hasan.engr@email.com)
