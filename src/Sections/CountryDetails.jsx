@@ -1,54 +1,143 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom"
-import { axiosInstances } from "../api/axiosInstances";
+import { Link, useParams } from "react-router-dom";
 import { Loader } from "../Loader";
-import { Country } from "../pages/Country";
-export const CountryDetails =() =>{
-    
-    const [isLoading,setLoading] = useState(false);
-    const [country,setCountry] =useState();
+import { ErrorState } from "../ErrorState";
+import { useAsync } from "../api/useAsync";
+import { fetchAllCountries, fetchCountryByCode } from "../api/countriesApi";
 
-    const params = useParams();
+const Row = ({ label, children }) =>
+  children ? (
+    <p className="text-gray-400">
+      {label}: <span className="text-gray-100">{children}</span>
+    </p>
+  ) : null;
 
-    useEffect(()=>{
-        
-        setLoading(true);
-        axiosInstances.get(`/name/${params.id}?fullText=true&fields=name,population,region,subregion,capital,tld,currencies,languages,borders,flags`)
-        .then((res) =>{
-                setCountry(res.data[0])
-                setLoading(false)
-        }) 
-        .catch((err) => console.log("error fetching CountryDetails data",err))
-    
-    },[params.id]);
-    
-    if(isLoading) return <Loader />
-    return (
+const Stat = ({ icon, label, value }) => (
+  <div className="flex-1 min-w-[130px] bg-black/30 rounded-xl p-3 text-center">
+    <i className={`fa-solid ${icon} text-blue-400 text-xl`}></i>
+    <p className="text-xl font-bold text-gray-100 mt-1">{value}</p>
+    <p className="text-xs text-gray-400">{label}</p>
+  </div>
+);
 
-        <div className=" p-5 md:p-0 flex justify-center items-center min-h-screen">
+// Border codes are ISO alpha-3. Names come from the cached all-countries list.
+const BorderChips = ({ codes }) => {
+  const { data: all } = useAsync("countries:all", fetchAllCountries);
 
-     {
-        country && (
-             
-            <div className="w-full h-[70%] bg-gradient-to-r from-[#17011a] via-[#401046] to-[#17011a] p-5 flex md:flex-row flex-col justify-evenly items-center">
-                <div className="p-5 md:w-[30%]">
-                  <img src={country.flags.svg} alt={country.flags.alt} className="object-center object-cover" />
-                </div>
+  if (!codes.length) {
+    return <span className="text-gray-100">Island / no land borders</span>;
+  }
 
-                <div className="flex flex-col gap-5">
-                    <p className="text-2xl font-bold text-gray-200">{country.name.official}</p>
-                    <p className="text-gray-400">Native Name:{" "}      <span className="text-gray-100">{Object.keys(country.name.nativeName).map((key)=> country.name.nativeName[key].common).join(", ")}</span></p>
-                    <p className="text-gray-400">Population:{" "}       <span className="text-gray-100">{country.population.toLocaleString()}</span></p>
-                    <p className="text-gray-400">Region:{" "}           <span className="text-gray-100">{country.region}</span></p>
-                    <p className="text-gray-400">Sub Region:{" "}       <span className="text-gray-100">{country.subregion}</span></p>
-                    <p className="text-gray-400">Capital:{" "}          <span className="text-gray-100">{country.capital}</span></p>
-                    <p className="text-gray-400">Top Level Domain:{" "} <span className="text-gray-100">{country.tld}</span></p>
-                    <p className="text-gray-400">Language:{" "}         <span className="text-gray-100">{Object.keys(country.languages).map((key)=> country.languages[key]).join(", ")}</span></p>
-                    <p className="text-gray-400">Currency:{" "}         <span className="text-gray-100">{Object.keys(country.currencies).map((key) => country.currencies[key].name).join(", ")}</span></p>
+  const names = new Map((all || []).map((c) => [c.code, c.name]));
+  return (
+    <span className="flex flex-wrap gap-2 mt-1">
+      {codes.map((code) => (
+        <Link
+          key={code}
+          to={`/CountryDetails/${code}`}
+          className="px-3 py-1 text-sm rounded-full border border-gray-500 text-gray-100 hover:bg-purple-600"
+        >
+          {names.get(code) || code}
+        </Link>
+      ))}
+    </span>
+  );
+};
 
-                </div>
+export const CountryDetails = () => {
+  const { id } = useParams();
+  const code = id.toUpperCase();
+  const {
+    data: c,
+    loading,
+    error,
+    retry,
+  } = useAsync(`country:${code}`, (signal) => fetchCountryByCode(code, signal));
+
+  if (loading) return <Loader />;
+  if (error) return <ErrorState message={error} onRetry={retry} />;
+  if (!c) return <ErrorState message="Country not found." />;
+
+  return (
+    <div className="p-5 md:p-10 min-h-screen">
+      <Link to="/Country" className="text-blue-400 hover:underline">
+        <i className="fa-solid fa-arrow-left mr-2"></i>Back to countries
+      </Link>
+
+      <div className="mt-5 rounded-2xl bg-gradient-to-r from-[#17011a] via-[#401046] to-[#17011a] p-6 flex md:flex-row flex-col gap-8 items-center">
+        <div className="md:w-[35%] w-full">
+          <img
+            src={c.flag}
+            alt={c.flagAlt}
+            className="w-full rounded-lg shadow-lg"
+          />
+        </div>
+
+        <div className="flex flex-col gap-3 flex-1">
+          <h2 className="text-3xl font-bold text-gray-100">{c.name}</h2>
+          <p className="text-gray-400 italic">{c.official}</p>
+
+          <div className="flex flex-wrap gap-3 my-2">
+            <Stat
+              icon="fa-users"
+              label="Population"
+              value={c.population.toLocaleString()}
+            />
+            <Stat
+              icon="fa-ruler-combined"
+              label="Area (km²)"
+              value={c.area ? Math.round(c.area).toLocaleString() : "N/A"}
+            />
+            <Stat icon="fa-city" label="Capital" value={c.capital || "N/A"} />
+          </div>
+
+          <Row label="Native name">{c.nativeNames.join(", ")}</Row>
+          <Row label="Region">{c.region}</Row>
+          <Row label="Sub region">{c.subregion}</Row>
+          <Row label="Continent">{c.continents.join(", ")}</Row>
+          <Row label="Languages">{c.languages.join(", ")}</Row>
+          <Row label="Currency">{c.currencies.join(", ")}</Row>
+          <Row label="Calling code">{c.callingCodes.join(", ")}</Row>
+          <Row label="Top level domain">{c.tlds.join(", ")}</Row>
+          <Row label="Driving side">{c.drivingSide}</Row>
+          <Row label="Landlocked">
+            {typeof c.landlocked === "boolean"
+              ? c.landlocked
+                ? "Yes"
+                : "No"
+              : ""}
+          </Row>
+          <Row label="Timezones">{c.timezones.join(", ")}</Row>
+
+          {c.memberships.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-gray-400">Member of:</span>
+              {c.memberships.map((m) => (
+                <span
+                  key={m}
+                  className="px-3 py-1 text-xs rounded-full bg-blue-600/30 text-blue-200"
+                >
+                  {m}
+                </span>
+              ))}
             </div>
-        )}
+          )}
+
+          <div className="text-gray-400">
+            Border countries: <BorderChips codes={c.borders} />
+          </div>
+
+          {c.mapUrl && (
+            <a
+              href={c.mapUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="self-start mt-2 px-5 py-2 rounded-3xl bg-blue-600 hover:bg-blue-500"
+            >
+              <i className="fa-solid fa-location-dot mr-2"></i>View on map
+            </a>
+          )}
+        </div>
+      </div>
     </div>
- )
-}
+  );
+};
